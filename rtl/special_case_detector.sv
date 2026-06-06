@@ -29,8 +29,8 @@ module special_case_detector
     logic is_zero,is_nan,is_pos_inf,is_neg_inf,is_over,is_under;
     // x = +88.72... bf19 olarak en yakin: 0 10000101 0110001011
     // x = -87.33... bf19 olarak en yakin: 1 10000101 0101110101
-    localparam logic [17:0] OVERFLOW_THRESHOLD  = 18'b10000101_0110010000; // 89.0'in alt 18 biti
-    localparam logic [17:0] UNDERFLOW_THRESHOLD = 18'b10000101_0110000000; // 88.0'in alt 18 biti 
+    localparam logic [17:0] OVERFLOW_THRESHOLD  = 18'b10000101_0110001100; // 89.0'in alt 18 biti
+    localparam logic [17:0] UNDERFLOW_THRESHOLD = 18'b10000101_0101110110; // 88.0'in alt 18 biti 
     
     assign is_zero           = (x.exponent == 'd0) && (x.mantissa == 'd0);
     assign is_nan            = (x.exponent == 'hff) && (x.mantissa != 'd0); //
