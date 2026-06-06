@@ -22,12 +22,14 @@ module range_split
     // Unpack
     //--------------------------------------------------------------------------
     logic [BF19_MANT_WIDTH:0]  extended_mantissa_y;   // gizli 1 + mantissa = 11 bit
-    logic                      is_zero;
+    logic                      is_zero,is_real_zero,is_tiny;
     logic signed [9:0]         actual_exp;
 
-    assign extended_mantissa_y = {1'b1, y.mantissa};
-    assign is_zero             = (y.exponent == 8'd0);                 // subnormal dahil
-    assign actual_exp          = $signed({2'b0, y.exponent}) - 10'sd127;
+    assign extended_mantissa_y  = {1'b1, y.mantissa};
+    assign is_real_zero         = (y.exponent == 8'd0);                    // subnormal/sifir
+    assign is_tiny              = !is_real_zero && (actual_exp <= -10'sd12); // |y| cok kucuk, y~0
+    assign is_zero              = is_real_zero || is_tiny;// subnormal dahil
+    assign actual_exp           = $signed({2'b0, y.exponent}) - 10'sd127;
 
     //--------------------------------------------------------------------------
     // INTEGER buyuklugu  |n|
