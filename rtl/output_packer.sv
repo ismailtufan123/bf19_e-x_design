@@ -28,9 +28,9 @@ module output_packer
     // Cikti
     output bf19_t              result            // Nihai e^x degeri
 );
-    logic    [BF19_EXP_WIDTH-1:0]   sum_of_exponent;
-    
-    assign  sum_of_exponent = mantissa_2f.exponent + n;
+  
+    logic signed [9:0] sum_of_exponent;
+    assign sum_of_exponent = $signed({2'b00, mantissa_2f.exponent}) + $signed({{2{n[7]}}, n});
 
     assign  result.sign =   (special_flag == SC_IS_ZERO)    ? override_value.sign:
                             (special_flag == SC_POS_INF)    ? override_value.sign:
@@ -40,30 +40,24 @@ module output_packer
                             (special_flag == SC_UNDERFLOW)  ? override_value.sign:
                             (special_flag == SC_NORMAL)     ? mantissa_2f.sign   : 1'd0;
     
-    assign  result.exponent =   (special_flag == SC_IS_ZERO)    ? override_value.exponent:
-                                (special_flag == SC_POS_INF)    ? override_value.exponent:
-                                (special_flag == SC_NEG_INF)    ? override_value.exponent:
-                                (special_flag == SC_IS_NAN)     ? override_value.exponent:
-                                (special_flag == SC_OVERFLOW)   ? override_value.exponent:
-                                (special_flag == SC_UNDERFLOW)  ? override_value.exponent:
-                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 'sd255)   ? sum_of_exponent :
-                                (special_flag == SC_NORMAL) && (sum_of_exponent > 'sd255)    ? sum_of_exponent : 'd0;
+    assign  result.exponent =   (special_flag == SC_IS_ZERO)                                ? override_value.exponent:
+                                (special_flag == SC_POS_INF)                                ? override_value.exponent:
+                                (special_flag == SC_NEG_INF)                                ? override_value.exponent:
+                                (special_flag == SC_IS_NAN)                                 ? override_value.exponent:
+                                (special_flag == SC_OVERFLOW)                               ? override_value.exponent:
+                                (special_flag == SC_UNDERFLOW)                              ? override_value.exponent:
+                                (special_flag == SC_NORMAL) && (sum_of_exponent >= 10'sd255)? 8'hFF :     // overflow → Inf
+                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 10'sd0)  ? 8'h00 :     // underflow → 0
+                                (special_flag == SC_NORMAL)                                 ? sum_of_exponent[7:0] : '0;
     
-    assign  result.mantissa =   (special_flag == SC_IS_ZERO)    ? override_value.mantissa:
-                                (special_flag == SC_POS_INF)    ? override_value.mantissa:
-                                (special_flag == SC_NEG_INF)    ? override_value.mantissa:
-                                (special_flag == SC_IS_NAN)     ? override_value.mantissa:
-                                (special_flag == SC_OVERFLOW)   ? override_value.mantissa:
-                                (special_flag == SC_UNDERFLOW)  ? override_value.mantissa:
-                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 'sd255)    ? mantissa_2f.mantissa :
-                                (special_flag == SC_NORMAL)     ? 'd0 : 'd0;
-    
-      //  SC_NORMAL    = 3'b000,  // Normal hesap, ozel durum yok
-      //  SC_IS_ZERO   = 3'b001,  // x = 0  -> e^x = 1
-      //  SC_POS_INF   = 3'b010,  // x = +Inf -> e^x = +Inf
-      //  SC_NEG_INF   = 3'b011,  // x = -Inf -> e^x = 0
-      //  SC_IS_NAN    = 3'b100,  // x = NaN -> e^x = NaN
-      //  SC_OVERFLOW  = 3'b101,  // x > 88.7 -> e^x overflow -> +Inf
-      //  SC_UNDERFLOW = 3'b110   // x < -87.3 -> e^x underflow -> 0 (FTZ)
+    assign  result.mantissa =   (special_flag == SC_IS_ZERO)                                ? override_value.mantissa:
+                                (special_flag == SC_POS_INF)                                ? override_value.mantissa:
+                                (special_flag == SC_NEG_INF)                                ? override_value.mantissa:
+                                (special_flag == SC_IS_NAN)                                 ? override_value.mantissa:
+                                (special_flag == SC_OVERFLOW)                               ? override_value.mantissa:
+                                (special_flag == SC_UNDERFLOW)                              ? override_value.mantissa:
+                                (special_flag == SC_NORMAL) && (sum_of_exponent >= 10'sd255)? '0 :         // Inf mantissa = 0
+                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 10'sd0)  ? '0 :         // 0 mantissa = 0
+                                (special_flag == SC_NORMAL)                                 ? mantissa_2f.mantissa : '0;
 
 endmodule : output_packer
