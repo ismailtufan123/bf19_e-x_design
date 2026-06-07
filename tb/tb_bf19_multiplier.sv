@@ -1,15 +1,15 @@
 //==============================================================================
 // tb_bf19_multiplier.sv
 //------------------------------------------------------------------------------
-// bf19_multiplier modulu icin kapsamli testbench
-// 32 test vektoru:
-//   - Temel normal cases
-//   - Garip/rastgele carpimlar (9.25*75.125 gibi)
-//   - Yuvarlama kose durumlari (round-to-nearest-even)
+// Comprehensive testbench for the bf19_multiplier module
+// 32 test vectors:
+//   - Basic normal cases
+//   - Irregular/random multiplications (such as 9.25*75.125)
+//   - Rounding corner cases (round-to-nearest-even)
 //   - Mantissa overflow during rounding
 //   - Corner cases: NaN, Inf, zero, FTZ, DAZ, overflow, underflow
 //
-// Tum beklenen degerler Python referans modeli ile uretildi.
+// All expected values were generated with the Python reference model.
 //==============================================================================
 
 `timescale 1ns/1ps

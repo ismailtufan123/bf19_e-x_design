@@ -1,15 +1,15 @@
 //==============================================================================
 // tb_bf19_exp.sv
 //------------------------------------------------------------------------------
-// Top-level bf19_exp modulu icin kapsamli testbench
-// 30 test vektoru:
-//   - Ozel durumlar (exact match): e^0, e^Inf, e^NaN
-//   - Matematiksel ozdeslikler: e^ln2, e^ln10
-//   - Garip noktalar: e^9.25, e^-17.625, e^12.34 ...
-//   - Sinir degerler: overflow, underflow
+// Comprehensive testbench for the top-level bf19_exp module
+// 30 test vectors:
+//   - Special cases (exact match): e^0, e^Inf, e^NaN
+//   - Mathematical identities: e^ln2, e^ln10
+//   - Irregular points: e^9.25, e^-17.625, e^12.34 ...
+//   - Boundary values: overflow, underflow
 //
-// Polinom yaklasiklamasi nedeniyle normal hesaplarda ULP tolerance kullanilir.
-// Ozel durumlarda tolerance=0 (exact match).
+// Normal computations use ULP tolerance because of the polynomial approximation.
+// Special cases use tolerance=0 (exact match).
 //==============================================================================
 
 `timescale 1ns/1ps
@@ -43,7 +43,7 @@ module tb_bf19_exp
         #1;
         test_num++;
 
-        // 19-bit deseni 32-bit int'e genislet (width-temiz)
+        // Extend the 19-bit pattern to a 32-bit int (width-clean)
         a = {13'b0, result};
         b = {13'b0, expected};
         ulp_diff = (a > b) ? (a - b) : (b - a);

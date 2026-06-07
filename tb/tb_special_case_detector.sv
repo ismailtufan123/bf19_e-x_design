@@ -1,8 +1,8 @@
 //==============================================================================
 // tb_special_case_detector.sv
 //------------------------------------------------------------------------------
-// special_case_detector icin kapsamli testbench
-// 22 test vektoru: tum ozel durumlar + cok sayida sinir degeri
+// Comprehensive testbench for special_case_detector
+// 22 test vectors: all special cases plus many boundary values
 //==============================================================================
 
 `timescale 1ns/1ps
@@ -35,7 +35,7 @@ module tb_special_case_detector
         test_num++;
 
         if (expected_flag == SC_NORMAL) begin
-            // Normal durumda override_value onemli degil
+            // In the normal case, override_value does not matter
             if (special_flag === expected_flag) begin
                 pass_count++;
                 $display("[PASS %0d] %s: x=%h flag=%s",
