@@ -15,9 +15,11 @@ and packs the final BF19 result.
 .
 |-- bf19_rtl_compare.py              # Python reference and RTL comparison tool
 |-- constraints/
-|   `-- bf19_adder_virtual_clock.xdc # Standalone timing constraints for adder
+|   `-- bf19_exp_virtual_clock.xdc   # Standalone timing constraints for top
 |-- pkg/
 |   `-- bf19_pkg.sv                  # BF19 type, constants, and enums
+|-- reports/
+|   `-- ku5p_top/                    # Vivado timing/utilization reports
 |-- rtl/
 |   |-- bf19_exp.sv                  # Top-level e^x datapath
 |   |-- bf19_adder.sv                # BF19 combinational adder
@@ -32,7 +34,8 @@ and packs the final BF19 result.
 |   |-- tb_output_packer.sv          # Output packer directed tests
 |   |-- tb_range_split.sv            # Range split directed tests
 |   `-- tb_special_case_detector.sv  # Special-case detector tests
-`-- work/                            # Generated Vivado/xsim outputs
+`-- scripts/
+    `-- run_top_ku5p_reports.tcl     # Non-project Vivado report flow
 ```
 
 ## Main Scripts and Usage
@@ -74,15 +77,61 @@ xelab --timescale 1ns/1ps tb_bf19_exp -s tb_bf19_exp_sim
 xsim tb_bf19_exp_sim -R
 ```
 
-### Timing Constraint
+### Timing Constraint and Reports
 
-`constraints/bf19_adder_virtual_clock.xdc` is intended for standalone timing
-analysis of the combinational `bf19_adder`. Set `bf19_adder` as the synthesis
-top, add the XDC file, and inspect timing reports after synthesis or
-implementation.
+`constraints/bf19_exp_virtual_clock.xdc` is intended for standalone timing
+analysis of the fully combinational `bf19_exp` top. It uses a 10 ns virtual
+clock and constrains the full `x[*] -> result[*]` input-to-output path.
+
+The KU5P implementation report can be regenerated with:
+
+```powershell
+C:\Xilinx\Vivado\2023.1\bin\vivado.bat -mode batch -source scripts\run_top_ku5p_reports.tcl
+```
+
+The script defaults to a KU5P part found by Vivado. A specific part can be
+passed as a Tcl argument:
+
+```powershell
+C:\Xilinx\Vivado\2023.1\bin\vivado.bat -mode batch -source scripts\run_top_ku5p_reports.tcl -tclargs xcku5p-ffva676-1-e
+```
+
+Generated report files are stored in `reports/ku5p_top/`.
+
+## KU5P Results
+
+Vivado 2023.1 routed implementation target: `xcku5p-ffva676-1-e`.
+
+| Metric | Value |
+|---|---:|
+| Constraint period | 10.000 ns |
+| Routed WNS | -30.783 ns |
+| Estimated minimum period | 40.783 ns |
+| Estimated maximum frequency | 24.52 MHz |
+| Critical path logic levels | 123 |
+
+Resource utilization:
+
+| Resource | Used | Available | Utilization |
+|---|---:|---:|---:|
+| CLB LUTs | 1,745 | 216,960 | 0.80% |
+| CLB Registers | 0 | 433,920 | 0.00% |
+| CARRY8 | 33 | 27,120 | 0.12% |
+| DSPs | 5 | 1,824 | 0.27% |
+| Block RAM Tile | 0 | 480 | 0.00% |
+
+The current top is fully combinational, so the long chained range reduction,
+polynomial evaluation, and output packing path does not meet 100 MHz. The
+estimated routed Fmax is based on the measured worst input-to-output path.
+
+## Future Works
+
+- Replace the polynomial approximation path with a LUT-based approximation.
+- Pipeline the block across range reduction, approximation, and output packing
+  stages to improve timing closure and maximum clock frequency.
 
 ## Notes
 
-- `work/` contains generated simulation artifacts and can be regenerated.
+- `work/` is not required in the repository; Vivado/xsim can regenerate it.
 - The RTL is combinational; pipeline registers are not inserted in this version.
 - Subnormal inputs/results are handled with FTZ/DAZ-style behavior where noted.
