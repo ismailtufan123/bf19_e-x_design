@@ -19,7 +19,7 @@ and packs the final BF19 result.
 |-- pkg/
 |   `-- bf19_pkg.sv                  # BF19 type, constants, and enums
 |-- reports/
-|   `-- ku5p_top/                    # Vivado timing/utilization reports
+|   `-- ku5p_top/                    # Vivado KU5P synthesis/implementation reports
 |-- rtl/
 |   |-- bf19_exp.sv                  # Top-level e^x datapath
 |   |-- bf19_adder.sv                # BF19 combinational adder
@@ -80,8 +80,9 @@ xsim tb_bf19_exp_sim -R
 ### Timing Constraint and Reports
 
 `constraints/bf19_exp_virtual_clock.xdc` is intended for standalone timing
-analysis of the fully combinational `bf19_exp` top. It uses a 10 ns virtual
-clock and constrains the full `x[*] -> result[*]` input-to-output path.
+analysis of the fully combinational `bf19_exp` top. It currently uses a
+33.333 ns virtual clock, targeting 30 MHz, and constrains the full
+`x[*] -> result[*]` input-to-output path.
 
 The KU5P implementation report can be regenerated with:
 
@@ -93,36 +94,46 @@ The script defaults to a KU5P part found by Vivado. A specific part can be
 passed as a Tcl argument:
 
 ```powershell
-C:\Xilinx\Vivado\2023.1\bin\vivado.bat -mode batch -source scripts\run_top_ku5p_reports.tcl -tclargs xcku5p-ffva676-1-e
+C:\Xilinx\Vivado\2023.1\bin\vivado.bat -mode batch -source scripts\run_top_ku5p_reports.tcl -tclargs xcku5p-ffva676-3-e
 ```
 
-Generated report files are stored in `reports/ku5p_top/`.
+Generated report files are stored in `reports/ku5p_top/`. The checked-in
+reports were copied from the Vivado project run under
+`C:/Users/erays/Vivado_projects/bf19_repo/` and include routed timing, critical
+paths, synthesis utilization, implementation utilization, power, DRC,
+methodology, IO, bus skew, clock utilization, and route status reports.
 
 ## KU5P Results
 
-Vivado 2023.1 routed implementation target: `xcku5p-ffva676-1-e`.
+Vivado 2023.1 routed implementation target: `xcku5p-ffva676-3-e`.
 
 | Metric | Value |
 |---|---:|
-| Constraint period | 10.000 ns |
-| Routed WNS | -41.009 ns |
-| Estimated minimum period | 51.009 ns |
-| Estimated maximum frequency | 19.60 MHz |
-| Critical path logic levels | 158 |
+| Constraint period | 33.333 ns |
+| Target frequency | 30.00 MHz |
+| Routed WNS | +0.526 ns |
+| Estimated minimum period | 32.807 ns |
+| Estimated maximum frequency | 30.48 MHz |
+| Critical path data delay | 32.782 ns |
+| Critical path logic levels | 138 |
+| Hold slack | +2.350 ns |
 
-Resource utilization:
+Implementation utilization:
 
 | Resource | Used | Available | Utilization |
 |---|---:|---:|---:|
-| CLB LUTs | 1,835 | 216,960 | 0.85% |
+| CLB LUTs | 1,567 | 216,960 | 0.72% |
 | CLB Registers | 0 | 433,920 | 0.00% |
-| CARRY8 | 28 | 27,120 | 0.10% |
+| CARRY8 | 37 | 27,120 | 0.14% |
 | DSPs | 5 | 1,824 | 0.27% |
 | Block RAM Tile | 0 | 480 | 0.00% |
+| URAM | 0 | 64 | 0.00% |
 
-The current top is fully combinational, so the long chained range reduction,
-polynomial evaluation, and output packing path does not meet 100 MHz. The
-estimated routed Fmax is based on the measured worst input-to-output path.
+Synthesis utilization reports 1,523 CLB LUTs, 37 CARRY8 blocks, 5 DSPs, and no
+register, BRAM, or URAM usage. The current top is still fully combinational,
+but the routed KU5P implementation meets the 30 MHz constraint with positive
+setup and hold slack. The estimated routed Fmax is based on the measured worst
+input-to-output path.
 
 ## Future Works
 
