@@ -1,7 +1,7 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2023.1 (win64) Build 3865809 Sun May  7 15:05:29 MDT 2023
-| Date         : Sun Jun  7 14:25:47 2026
+| Date         : Tue Jun  9 23:45:45 2026
 | Host         : Eray_Windows running 64-bit major release  (build 9200)
 | Command      : report_utilization -file C:/Users/erays/Desktop/bf19_e-x_design/reports/ku5p_top/utilization_routed.rpt
 | Design       : bf19_exp
@@ -33,14 +33,14 @@ Table of Contents
 +-------------------------+------+-------+------------+-----------+-------+
 |        Site Type        | Used | Fixed | Prohibited | Available | Util% |
 +-------------------------+------+-------+------------+-----------+-------+
-| CLB LUTs                | 1745 |     0 |          0 |    216960 |  0.80 |
-|   LUT as Logic          | 1745 |     0 |          0 |    216960 |  0.80 |
+| CLB LUTs                | 1835 |     0 |          0 |    216960 |  0.85 |
+|   LUT as Logic          | 1835 |     0 |          0 |    216960 |  0.85 |
 |   LUT as Memory         |    0 |     0 |          0 |     99840 |  0.00 |
 | CLB Registers           |    0 |     0 |          0 |    433920 |  0.00 |
 |   Register as Flip Flop |    0 |     0 |          0 |    433920 |  0.00 |
 |   Register as Latch     |    0 |     0 |          0 |    433920 |  0.00 |
-| CARRY8                  |   33 |     0 |          0 |     27120 |  0.12 |
-| F7 Muxes                |    1 |     0 |          0 |    108480 | <0.01 |
+| CARRY8                  |   28 |     0 |          0 |     27120 |  0.10 |
+| F7 Muxes                |    0 |     0 |          0 |    108480 |  0.00 |
 | F8 Muxes                |    0 |     0 |          0 |     54240 |  0.00 |
 | F9 Muxes                |    0 |     0 |          0 |     27120 |  0.00 |
 +-------------------------+------+-------+------------+-----------+-------+
@@ -72,13 +72,13 @@ Table of Contents
 +----------------------------------------+------+-------+------------+-----------+-------+
 |                Site Type               | Used | Fixed | Prohibited | Available | Util% |
 +----------------------------------------+------+-------+------------+-----------+-------+
-| CLB                                    |  311 |     0 |          0 |     27120 |  1.15 |
-|   CLBL                                 |  175 |     0 |            |           |       |
-|   CLBM                                 |  136 |     0 |            |           |       |
-| LUT as Logic                           | 1745 |     0 |          0 |    216960 |  0.80 |
-|   using O5 output only                 |   27 |       |            |           |       |
-|   using O6 output only                 | 1672 |       |            |           |       |
-|   using O5 and O6                      |   46 |       |            |           |       |
+| CLB                                    |  345 |     0 |          0 |     27120 |  1.27 |
+|   CLBL                                 |  217 |     0 |            |           |       |
+|   CLBM                                 |  128 |     0 |            |           |       |
+| LUT as Logic                           | 1835 |     0 |          0 |    216960 |  0.85 |
+|   using O5 output only                 |   19 |       |            |           |       |
+|   using O6 output only                 | 1775 |       |            |           |       |
+|   using O5 and O6                      |   41 |       |            |           |       |
 | LUT as Memory                          |    0 |     0 |          0 |     99840 |  0.00 |
 |   LUT as Distributed RAM               |    0 |     0 |            |           |       |
 |   LUT as Shift Register                |    0 |     0 |            |           |       |
@@ -198,18 +198,17 @@ Table of Contents
 +----------+------+---------------------+
 | Ref Name | Used | Functional Category |
 +----------+------+---------------------+
-| LUT6     |  902 |                 CLB |
-| LUT5     |  326 |                 CLB |
-| LUT3     |  225 |                 CLB |
-| LUT4     |  202 |                 CLB |
-| LUT2     |  127 |                 CLB |
-| CARRY8   |   33 |                 CLB |
+| LUT6     |  945 |                 CLB |
+| LUT5     |  320 |                 CLB |
+| LUT4     |  232 |                 CLB |
+| LUT3     |  213 |                 CLB |
+| LUT2     |  165 |                 CLB |
+| CARRY8   |   28 |                 CLB |
 | OBUF     |   19 |                 I/O |
 | INBUF    |   19 |                 I/O |
 | IBUFCTRL |   19 |              Others |
-| LUT1     |    9 |                 CLB |
 | DSP48E2  |    5 |          Arithmetic |
-| MUXF7    |    1 |                 CLB |
+| LUT1     |    1 |                 CLB |
 +----------+------+---------------------+
 
 
@@ -227,5 +226,4 @@ Table of Contents
 +----------+------+
 | Ref Name | Used |
 +----------+------+
-
 
