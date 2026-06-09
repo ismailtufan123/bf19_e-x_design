@@ -23,7 +23,7 @@ if {![file exists [file join $root_dir "rtl" "bf19_exp.sv"]]} {
 set report_dir [file join $root_dir "reports" "ku5p_top"]
 file mkdir $report_dir
 
-set period_ns 10.000
+set period_ns 33.333
 set candidates [get_parts -quiet xcku5p*]
 if {[llength $candidates] == 0} {
     error "No KU5P parts were found in the Vivado installation."

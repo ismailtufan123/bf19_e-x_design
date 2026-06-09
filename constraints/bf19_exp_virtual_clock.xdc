@@ -14,8 +14,8 @@
 #===============================================================================
 
 # Adjust this period to the target clock frequency.
-# 10.000 ns = 100 MHz.
-create_clock -name vclk_bf19_exp -period 10.000
+# 33.333 ns is approximately 30 MHz.
+create_clock -name vclk_bf19_exp -period 33.333
 
 # External pipeline-register model with no extra IO timing budget reserved.
 set_input_delay  -clock vclk_bf19_exp -max 0.000 [get_ports {x[*]}]
@@ -24,4 +24,4 @@ set_output_delay -clock vclk_bf19_exp -max 0.000 [get_ports {result[*]}]
 set_output_delay -clock vclk_bf19_exp -min 0.000 [get_ports {result[*]}]
 
 # Constrain the real combinational path through the top-level block.
-set_max_delay 10.000 -from [get_ports {x[*]}] -to [get_ports {result[*]}]
+set_max_delay 33.333 -from [get_ports {x[*]}] -to [get_ports {result[*]}]
