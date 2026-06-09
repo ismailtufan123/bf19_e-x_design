@@ -1,12 +1,15 @@
 //==============================================================================
-// bf19_adder.sv  (round-to-nearest-even, cleaned up)
+// bf19_adder.sv  (swap-based, single-shifter optimized version)
 //------------------------------------------------------------------------------
 // Combinational addition in bf19 format: result = a + b
-// Subnormal -> FTZ,  Inf + (-Inf) = NaN
+// Subnormal -> FTZ, Inf + (-Inf) = NaN
 //
-// Two paths:
-//   - Same sign     : add mantissas; if carry exists, normalize and round
-//   - Different sign: wide-precision subtraction, leading-zero normalize, round
+// Optimization strategy:
+//   1. SWAP: choose the larger/smaller operand once with one magnitude compare
+//   2. Use a single alignment shifter
+//   3. effective_sub = (sign_a != sign_b): shared add/sub datapath
+//   4. Use one normalize stage (LZC) and one round stage
+//   5. Build result.sign/exp/mantissa from shared intermediate signals
 //==============================================================================
 
 module bf19_adder
@@ -16,164 +19,147 @@ module bf19_adder
     input  bf19_t b,
     output bf19_t result
 );
-    logic   [BF19_EXP_WIDTH-1:0]        shift_count,z_input,t_input;
-    logic   [BF19_MANT_WIDTH:0]         extendet_mantissa_a,extendet_mantissa_b;
-    logic                               a_is_greater_or_equal_than_b,a_exponent_is_greater,b_exponent_is_greater,a_b_exponent_is_equal,a_b_mantissa_is_equal;
-    logic                               a_exponent_is_zero,b_exponent_is_zero,a_exponent_is_all_one,b_exponent_is_all_one,a_mantissa_is_zero,b_mantissa_is_zero;
-    logic   [(BF19_MANT_WIDTH+2):0]     sum_of_mantissa;
-    logic   [BF19_MANT_WIDTH:0]         input_a,input_b,x_input,y_input;
+    localparam int MW = BF19_MANT_WIDTH;   // 10
+    localparam int G  = 3;                  // guard area for rounding
 
-    assign extendet_mantissa_a = {1'b1,a.mantissa};
-    assign extendet_mantissa_b = {1'b1,b.mantissa};
-    assign input_a = extendet_mantissa_a;
-    assign input_b = extendet_mantissa_b;
-    assign a_exponent_is_greater = (a.exponent >  b.exponent);
-    assign b_exponent_is_greater = (b.exponent >  a.exponent);
-    assign a_b_exponent_is_equal = (b.exponent ==  a.exponent);
-    assign a_b_mantissa_is_equal = (b.mantissa ==  a.mantissa);
-    assign a_exponent_is_zero = (a.exponent == '0);
-    assign b_exponent_is_zero = (b.exponent == '0);
-    assign a_exponent_is_all_one = (a.exponent == '1);
-    assign b_exponent_is_all_one = (b.exponent == '1);
-    assign a_mantissa_is_zero = (a.mantissa == '0);
-    assign b_mantissa_is_zero = (b.mantissa == '0);
-    
-    assign a_is_greater_or_equal_than_b = ({a.exponent,a.mantissa} >= {b.exponent,b.mantissa});
-    
-    assign x_input = ((a.sign == b.sign) && b_exponent_is_greater) ? (input_a >> shift_count) : input_a ;
-    assign y_input = ((a.sign == b.sign) && a_exponent_is_greater) ? (input_b >> shift_count) : input_b ;
-    
-    assign sum_of_mantissa = x_input + y_input;
-    
-//   assign sum_of_mantissa =    ((a.sign == b.sign) && a_exponent_is_greater) ? input_a + (input_b >> shift_count) :
-//                               ((a.sign == b.sign) && b_exponent_is_greater) ? (input_a >> shift_count) + input_b :
-//                               input_a + input_b;
+    //--------------------------------------------------------------------------
+    // 1. Special-case detection
+    //--------------------------------------------------------------------------
+    logic a_inf, b_inf, a_nan, b_nan, a_zero, b_zero;
+    assign a_inf  = (a.exponent == '1) && (a.mantissa == '0);
+    assign b_inf  = (b.exponent == '1) && (b.mantissa == '0);
+    assign a_nan  = (a.exponent == '1) && (a.mantissa != '0);
+    assign b_nan  = (b.exponent == '1) && (b.mantissa != '0);
+    assign a_zero = (a.exponent == '0);    // FTZ: subnormal is also treated as zero
+    assign b_zero = (b.exponent == '0);
 
-    assign result.sign = a_is_greater_or_equal_than_b ? a.sign : b.sign;
+    logic special;
+    logic result_is_nan, result_is_inf, result_inf_sign;
+    assign result_is_nan   = a_nan | b_nan | (a_inf & b_inf & (a.sign ^ b.sign));
+    assign result_is_inf   = a_inf | b_inf;
+    assign result_inf_sign = a_inf ? a.sign : b.sign;
+    assign special         = result_is_nan | result_is_inf;
 
-    assign shift_count = z_input - t_input;
-    
-    assign z_input = a_exponent_is_greater  ? a.exponent :
-                     b_exponent_is_greater  ? b.exponent : 'd0;
-    assign t_input = a_exponent_is_greater  ? b.exponent :
-                     b_exponent_is_greater  ? a.exponent : 'd0;
-    
-    //assign shift_count = (a.exponent == b.exponent) ? '0 :
-    //                     a_exponent_is_greater  ? a.exponent - b.exponent : b.exponent - a.exponent;
+    //--------------------------------------------------------------------------
+    // 2. SWAP: choose the operand with the larger magnitude
+    //    big = larger operand, sml = smaller operand
+    //--------------------------------------------------------------------------
+    logic a_ge_b;
+    assign a_ge_b = ({a.exponent, a.mantissa} >= {b.exponent, b.mantissa});
 
-    //==========================================================================
-    logic [BF19_MANT_WIDTH:0]  small_mant;       
-    logic [BF19_EXP_WIDTH-1:0] sc;
-    assign sc = shift_count;
-    assign small_mant = a_exponent_is_greater ? extendet_mantissa_b : extendet_mantissa_a;
+    logic [MW:0]  big_mant, sml_mant;      // includes hidden 1 (11-bit)
+    logic [7:0]   big_exp,  sml_exp;
+    logic         result_sign;
 
+    assign big_mant    = a_ge_b ? {1'b1, a.mantissa} : {1'b1, b.mantissa};
+    assign sml_mant    = a_ge_b ? {1'b1, b.mantissa} : {1'b1, a.mantissa};
+    assign big_exp     = a_ge_b ? a.exponent : b.exponent;
+    assign sml_exp     = a_ge_b ? b.exponent : a.exponent;
+    assign result_sign = a_ge_b ? a.sign : b.sign;   // result sign follows the larger operand
 
-    logic guard, round, sticky;
-    assign guard  = (sc >= 1 && sc <= 11) ? small_mant[sc-1]                : 1'b0;
-    assign round  = (sc >= 2 && sc <= 12) ? small_mant[sc-2]                : 1'b0;
-    assign sticky = (sc >= 3) ? (|(small_mant & ((11'b1 << (sc-2)) - 1)))   : 1'b0;
+    logic effective_sub;                   // different signs -> subtraction
+    assign effective_sub = a.sign ^ b.sign;
 
+    //--------------------------------------------------------------------------
+    // 3. Single alignment shifter
+    //    Keep big fixed and shift sml right by (big_exp - sml_exp).
+    //    Extend with G guard bits to preserve rounding information.
+    //--------------------------------------------------------------------------
+    logic [7:0] exp_diff;
+    assign exp_diff = big_exp - sml_exp;
 
-    logic carry_same;
-    assign carry_same = sum_of_mantissa[BF19_MANT_WIDTH+1];
-    logic [9:0] mant_same_pre;
-    assign mant_same_pre = carry_same ? sum_of_mantissa[BF19_MANT_WIDTH:1]
-                                      : sum_of_mantissa[BF19_MANT_WIDTH-1:0];
+    logic [MW+G:0] big_ext, sml_ext;       // (11+G) bits plus carry headroom
+    assign big_ext = {1'b0, big_mant, {G{1'b0}}};   // carry bit + mantissa + guard
+    assign sml_ext = {1'b0, sml_mant, {G{1'b0}}};
 
-    logic eff_guard, eff_round, eff_sticky;
-    assign eff_guard  = carry_same ? sum_of_mantissa[0]       : guard;
-    assign eff_round  = carry_same ? guard                    : round;
-    assign eff_sticky = carry_same ? (round | sticky)         : sticky;
+    // If exp_diff is too large, the smaller operand disappears except sticky.
+    logic [MW+G:0] sml_shifted;
+    assign sml_shifted = (exp_diff > (MW+G)) ? '0 : (sml_ext >> exp_diff);
 
-    logic round_up_same;
-    assign round_up_same = eff_guard & (eff_round | eff_sticky | mant_same_pre[0]);
+    // Sticky bit from information lost during alignment.
+    logic shift_sticky;
+    assign shift_sticky = (exp_diff == 0) ? 1'b0 :
+                          (exp_diff > (MW+G)) ? (|sml_ext) :
+                          (|(sml_ext & ((({(MW+G+1){1'b1}}) << 0) >> ((MW+G+1) - exp_diff))));
 
-    logic [10:0] mant_same_rounded;
-    assign mant_same_rounded = mant_same_pre + (round_up_same ? 11'd1 : 11'd0);
+    //--------------------------------------------------------------------------
+    // 4. Shared add/sub datapath
+    //--------------------------------------------------------------------------
+    logic [MW+G+1:0] sum_raw;              // +1 carry bit
+    assign sum_raw = effective_sub ? ({1'b0, big_ext} - {1'b0, sml_shifted})
+                                   : ({1'b0, big_ext} + {1'b0, sml_shifted});
 
+    //--------------------------------------------------------------------------
+    // 5. Normalize (single LZC) and adjust exponent
+    //    Addition may carry and shift right by one. Subtraction uses leading-zero
+    //    normalization and shifts left.
+    //--------------------------------------------------------------------------
+    logic carry;
+    assign carry = sum_raw[MW+G+1];
 
-    //==========================================================================
-    localparam int GD = 4;
-    logic [BF19_MANT_WIDTH+GD:0] da_w, db_w;
-    assign da_w = extendet_mantissa_a << GD;
-    assign db_w = extendet_mantissa_b << GD;
-
-
-    logic [BF19_MANT_WIDTH+GD:0] diff_wide;
-    assign diff_wide = a_exponent_is_greater ? (da_w - (db_w >> shift_count)) :
-                       b_exponent_is_greater ? (db_w - (da_w >> shift_count)) :
-                       (a.mantissa >= b.mantissa) ? (da_w - db_w) : (db_w - da_w);
-
-    logic [4:0] diff_leading_zero;
-    integer i;
+    // LZC: find the leftmost 1 in the subtraction result.
+    logic [4:0] lzc;
+    integer k;
     always_comb begin
-        diff_leading_zero = 5'd31;
-        for (i = 0; i <= BF19_MANT_WIDTH+GD; i = i + 1)
-            if (diff_wide[BF19_MANT_WIDTH+GD - i]) begin
-                diff_leading_zero = i[4:0];
-                break;
-            end
+        lzc = 5'd31;
+        for (k = 0; k <= MW+G+1; k = k + 1)
+            if (sum_raw[MW+G+1 - k]) begin lzc = k[4:0]; break; end
     end
 
-    logic [BF19_MANT_WIDTH+GD:0] diff_norm;
-    assign diff_norm = diff_wide << diff_leading_zero;
+    // Normalized mantissa target MSB position is bit(MW+G).
+    logic [MW+G+1:0] mant_norm;
+    logic signed [9:0] exp_adj;
 
-    // round-to-nearest-even
-    logic [9:0] diff_mant_trunc;
-    logic       diff_guard, diff_round, diff_sticky, diff_round_up;
-    assign diff_mant_trunc = diff_norm[BF19_MANT_WIDTH+GD-1 -: 10];
-    assign diff_guard      = diff_norm[GD-1];
-    assign diff_round      = (GD >= 2) ? diff_norm[GD-2]    : 1'b0;
-    assign diff_sticky     = (GD >= 3) ? |diff_norm[GD-3:0] : 1'b0;
-    assign diff_round_up   = diff_guard & (diff_round | diff_sticky | diff_mant_trunc[0]);
-    logic [10:0] diff_mant_rounded;
-    assign diff_mant_rounded = diff_mant_trunc + (diff_round_up ? 11'd1 : 11'd0);
+    assign mant_norm = carry          ? (sum_raw >> 1) :
+                       (lzc >= 1)     ? (sum_raw << (lzc-1)) :
+                                        sum_raw;
+    assign exp_adj   = carry          ? 10'sd1 :
+                       -$signed({5'b0, lzc} - 10'sd1);
 
-    //==========================================================================
-    // EXPONENT
-    //==========================================================================
-    logic   [BF19_EXP_WIDTH-1:0]input_exponent_a;
-    assign input_exponent_a =   (a_exponent_is_all_one && b_exponent_is_all_one) ||                                        
-                                ((a.sign == b.sign) && a_b_exponent_is_equal) || 
-                                ((a.sign == b.sign) && a_exponent_is_greater) || 
-                                ((a.sign != b.sign) && a_exponent_is_greater)                                           ? a.exponent :
-                                ((a.sign != b.sign) && a_b_exponent_is_equal && a_b_mantissa_is_equal) ||             
-                                (a_exponent_is_zero && b_exponent_is_zero && a_mantissa_is_zero && b_mantissa_is_zero)  ? 'd0 : b.exponent; 
-                                
-    logic   [BF19_EXP_WIDTH-1:0]input_exponent_b;                          
-    assign input_exponent_b =   (a_exponent_is_all_one &&  b_exponent_is_all_one) ||                                           
-                                ((a.sign != b.sign) && a_b_exponent_is_equal && a_b_mantissa_is_equal) ||    
-                                (a_exponent_is_zero && b_exponent_is_zero && a_mantissa_is_zero && b_mantissa_is_zero) ? 'd0 :
-                                (a.sign == b.sign) && (a.exponent == b.exponent)                                       ? 1'd1:
-                                (a.sign == b.sign) && (a.exponent >  b.exponent)                                       ? mant_same_rounded[10]+ carry_same:
-                                (a.sign == b.sign) && (a.exponent <  b.exponent)                                       ? mant_same_rounded[10]+ carry_same:
-                                (a.sign != b.sign) && (a.exponent >  b.exponent)                                       ? diff_mant_rounded[10]- diff_leading_zero:
-                                (a.sign != b.sign) && (a.exponent <  b.exponent)                                       ? diff_mant_rounded[10]- diff_leading_zero:
-                                'd0 ;                          
-                                                                                  
-     assign result.exponent = input_exponent_a + input_exponent_b;   
-    //assign result.exponent = (a.exponent == '1) &&  (b.exponent == '1)                                              ? a.exponent:
-    //                         (a.sign != b.sign) && (a.exponent == b.exponent) && (a.mantissa == b.mantissa)         ? 'd0 :
-    //                         (a.exponent == '0) && (b.exponent == '0) && (a.mantissa == '0) && (b.mantissa == '0)   ? 'd0 :
-    //                         (a.sign == b.sign) && (a.exponent == b.exponent)                                       ? a.exponent + 1'd1 :
-    //                         (a.sign == b.sign) && (a.exponent >  b.exponent)                                       ? a.exponent + carry_same + mant_same_rounded[10] :
-    //                         (a.sign == b.sign) && (a.exponent <  b.exponent)                                       ? b.exponent + carry_same + mant_same_rounded[10] :
-    //                         (a.sign != b.sign) && (a.exponent >  b.exponent)                                       ? a.exponent - diff_leading_zero + diff_mant_rounded[10] :
-    //                         (a.sign != b.sign) && (a.exponent <  b.exponent)                                       ? b.exponent - diff_leading_zero + diff_mant_rounded[10] :
-    //                         b.exponent ;
+    //--------------------------------------------------------------------------
+    // 6. Round-to-nearest-even
+    //    mant_norm format: [carry][1.mantissa(10)][guard][round][sticky...]
+    //--------------------------------------------------------------------------
+    logic [9:0] mant_trunc;
+    logic r_guard, r_round, r_sticky, round_up;
+    assign mant_trunc = mant_norm[MW+G-1 -: MW];   // 10-bit
+    assign r_guard    = mant_norm[G-1];
+    assign r_round    = (G >= 2) ? mant_norm[G-2] : 1'b0;
+    assign r_sticky   = ((G >= 3) ? |mant_norm[G-3:0] : 1'b0) | shift_sticky;
+    assign round_up   = r_guard & (r_round | r_sticky | mant_trunc[0]);
 
-    //==========================================================================
-    // MANTISSA
-    //==========================================================================
-    assign result.mantissa = (a.sign != b.sign) && (a.exponent == '1) &&  (b.exponent == '1)                                            ? {1'b1,{(BF19_MANT_WIDTH-1){1'b0}}}:
-                             (a.exponent == {{(BF19_EXP_WIDTH-1){1'b1}},1'b0}) && (b.exponent == {{(BF19_EXP_WIDTH-1){1'b1}},1'b0})     ? '0:
-                             (a.sign == b.sign) && (a.exponent == b.exponent)                                                           ? ({1'b0,a.mantissa} + {1'b0,b.mantissa}) >> 1'd1 :
-                             (a.sign == 1'd0 && b.sign == 1'd1) && (a.exponent == b.exponent)                                           ? a.mantissa - b.mantissa :
-                             (a.sign == 1'd1 && b.sign == 1'd0) && (a.exponent == b.exponent)                                           ? b.mantissa - a.mantissa :
-                             (a.sign == b.sign) && (a.exponent > b.exponent)                                                            ? mant_same_rounded[9:0] :
-                             (a.sign == b.sign) && (a.exponent < b.exponent)                                                            ? mant_same_rounded[9:0] :
-                             (a.sign != b.sign) && (a.exponent > b.exponent)                                                            ? diff_mant_rounded[9:0]:
-                             (a.sign != b.sign) && (a.exponent < b.exponent)                                                            ? diff_mant_rounded[9:0]:
-                             a.mantissa;
+    logic [MW:0] mant_rounded;             // may carry out by one bit
+    assign mant_rounded = mant_trunc + round_up;
+
+    //--------------------------------------------------------------------------
+    // 7. Final exponent, including rounding carry, and output assembly
+    //--------------------------------------------------------------------------
+    logic signed [10:0] final_exp;
+    assign final_exp = $signed({3'b0, big_exp}) + exp_adj + $signed({10'b0, mant_rounded[MW]});
+
+    logic result_zero;                     // exact cancellation or two zeros
+    assign result_zero = (sum_raw == '0) | (a_zero & b_zero);
+
+    //--------------------------------------------------------------------------
+    // Output priority: special > zero > overflow > underflow > normal
+    //--------------------------------------------------------------------------
+    assign result.sign = result_is_nan ? 1'b0 :
+                         result_is_inf ? result_inf_sign :
+                         result_zero   ? 1'b0 :
+                                         result_sign;
+
+    assign result.exponent = result_is_nan          ? 8'hFF :
+                             result_is_inf           ? 8'hFF :
+                             result_zero             ? 8'h00 :
+                             (final_exp >= 11'sd255) ? 8'hFF :   // overflow
+                             (final_exp <= 11'sd0)   ? 8'h00 :   // underflow (FTZ)
+                                                       final_exp[7:0];
+
+    assign result.mantissa = result_is_nan          ? {1'b1, {(MW-1){1'b0}}} :
+                             result_is_inf           ? '0 :
+                             result_zero             ? '0 :
+                             (final_exp >= 11'sd255) ? '0 :
+                             (final_exp <= 11'sd0)   ? '0 :
+                                                       (mant_rounded[MW] ? '0 : mant_rounded[MW-1:0]);
 
 endmodule : bf19_adder

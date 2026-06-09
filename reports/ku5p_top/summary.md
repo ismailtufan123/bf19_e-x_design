@@ -4,17 +4,17 @@
 |---|---:|
 | Part | xcku5p-ffva676-1-e |
 | Constraint period | 10.000 ns |
-| Routed WNS | -30.783 ns |
-| Estimated min period | 40.783 ns |
-| Estimated max frequency | 24.52 MHz |
-| Critical path logic levels | 123 |
+| Routed WNS | -41.009 ns |
+| Estimated min period | 51.009 ns |
+| Estimated max frequency | 19.60 MHz |
+| Critical path logic levels | 158 |
 
 ## Routed Utilization
 
 | Resource | Used | Available | Utilization |
 |---|---:|---:|---:|
-| CLB LUTs | 1,745 | 216,960 | 0.80% |
-| CLB Registers | 0 | 433,920 | 0.00% |
-| CARRY8 | 33 | 27,120 | 0.12% |
-| DSPs | 5 | 1,824 | 0.27% |
+| CLB LUTs | 1835 | 216960 | 0.85% |
+| CLB Registers | 0 | 433920 | 0.00% |
+| CARRY8 | 28 | 27120 | 0.10% |
+| DSPs | 5 | 1824 | 0.27% |
 | Block RAM Tile | 0 | 480 | 0.00% |
