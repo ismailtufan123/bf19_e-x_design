@@ -1,14 +1,14 @@
 //==============================================================================
 // tb_range_split.sv
 //------------------------------------------------------------------------------
-// range_split modulu icin kapsamli testbench
-// 22 test vektoru:
-//   - Pozitif tam/kesirli degerler
-//   - Negatif degerler (floor davranisi kritik!)
-//   - Garip degerler (9.25, 75.125, 123.456 gibi)
-//   - Sinir degerler ve kose durumlari
+// Comprehensive testbench for the range_split module
+// 22 test vectors:
+//   - Positive integer/fractional values
+//   - Negative values (floor behavior is critical!)
+//   - Irregular values (such as 9.25, 75.125, 123.456)
+//   - Boundary values and corner cases
 //
-// DIKKAT: Negatif y icin floor davranisi:
+// NOTE: Floor behavior for negative y:
 //   y = -1.3 -> n = -2, f = 0.7  (n + f = -1.3)
 //   y = -17.625 -> n = -18, f = 0.375
 //==============================================================================

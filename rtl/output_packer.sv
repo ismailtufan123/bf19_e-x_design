@@ -1,32 +1,32 @@
 //==============================================================================
 // output_packer.sv
 //------------------------------------------------------------------------------
-// Polinom sonucu 2^f ve tam sayi n'i birlestirip e^x'in bf19 gosterimini uretir
+// Combines polynomial result 2^f and integer n to produce the bf19 encoding of e^x
 //   e^x = 2^n * 2^f = 2^n * mantissa_2f
 //
-// Polinom sonucu mantissa_2f, 1.xxx formundadir (yani 1 ile 2 arasi).
-// Yani sonucun mantissasi = mantissa_2f'in mantissasi
-// Sonucun ussu = mantissa_2f.exponent + n
+// Polynomial result mantissa_2f is in 1.xxx form (between 1 and 2).
+// Therefore, the result mantissa = mantissa_2f.mantissa
+// The result exponent = mantissa_2f.exponent + n
 //
-// Ozel durum override:
-//   special_flag != SC_NORMAL ise override_value direkt kullanilir
+// Special-case override:
+//   If special_flag != SC_NORMAL, override_value is used directly
 //
-// Tasma kontrolu:
+// Overflow/underflow checks:
 //   - final_exp >= 255 -> +Inf (overflow)
-//   - final_exp <= 0   -> 0 (FTZ ile underflow)
+//   - final_exp <= 0   -> 0 (underflow with FTZ)
 //==============================================================================
 
 module output_packer
     import bf19_pkg::*;
 (
-    // Girdiler
-    input  bf19_t              mantissa_2f,      // Polinom sonucu, 2^f degeri
-    input  logic signed [7:0]  n,                // Tam sayi us
-    input  special_case_t      special_flag,     // Ozel durum bayragi
-    input  bf19_t              override_value,   // Ozel durum sonucu
+    // Inputs
+    input  bf19_t              mantissa_2f,      // Polynomial result, 2^f value
+    input  logic signed [7:0]  n,                // Integer exponent
+    input  special_case_t      special_flag,     // Special-case flag
+    input  bf19_t              override_value,   // Special-case result
 
-    // Cikti
-    output bf19_t              result            // Nihai e^x degeri
+    // Output
+    output bf19_t              result            // Final e^x value
 );
   
     logic signed [9:0] sum_of_exponent;
@@ -46,8 +46,8 @@ module output_packer
                                 (special_flag == SC_IS_NAN)                                 ? override_value.exponent:
                                 (special_flag == SC_OVERFLOW)                               ? override_value.exponent:
                                 (special_flag == SC_UNDERFLOW)                              ? override_value.exponent:
-                                (special_flag == SC_NORMAL) && (sum_of_exponent >= 10'sd255)? 8'hFF :     // overflow → Inf
-                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 10'sd0)  ? 8'h00 :     // underflow → 0
+                                (special_flag == SC_NORMAL) && (sum_of_exponent >= 10'sd255)? 8'hFF :     // overflow -> Inf
+                                (special_flag == SC_NORMAL) && (sum_of_exponent <= 10'sd0)  ? 8'h00 :     // underflow -> 0
                                 (special_flag == SC_NORMAL)                                 ? sum_of_exponent[7:0] : '0;
     
     assign  result.mantissa =   (special_flag == SC_IS_ZERO)                                ? override_value.mantissa:

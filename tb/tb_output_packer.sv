@@ -1,13 +1,13 @@
 //==============================================================================
 // tb_output_packer.sv
 //------------------------------------------------------------------------------
-// output_packer modulu icin kapsamli testbench
-// 24 test vektoru:
-//   - Normal pack islemleri (cesitli n degerleri)
-//   - Garip mantissa + n kombinasyonlari
-//   - Ozel durum override (Inf, NaN, zero, one)
-//   - Overflow/underflow pack sirasinda
-//   - Mantissa overflow ve sinir durumlari
+// Comprehensive testbench for the output_packer module
+// 24 test vectors:
+//   - Normal pack operations (various n values)
+//   - Irregular mantissa + n combinations
+//   - Special-case override (Inf, NaN, zero, one)
+//   - Overflow/underflow during packing
+//   - Mantissa overflow and boundary cases
 //==============================================================================
 
 `timescale 1ns/1ps

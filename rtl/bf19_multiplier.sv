@@ -1,33 +1,33 @@
 //==============================================================================
 // bf19_multiplier.sv
 //------------------------------------------------------------------------------
-// bf19 formatinda combinational carpim: result = a * b
+// Combinational multiplication in bf19 format: result = a * b
 //
-// Adimlar:
-//   1. Isaret bitlerini XOR
-//   2. Usleri topla, bias cikar
-//   3. Mantissalari carp (gizli 1 ile, 11x11 = 22-bit)
-//   4. Normalize (sonuc 2'den buyukse 1 sag kaydir, usu artir)
-//   5. Round-to-nearest-even ile 10-bit mantissaya indir
-//   6. Ozel durum kontrolu (NaN, Inf, sifir, FTZ)
+// Steps:
+//   1. XOR the sign bits
+//   2. Add exponents and subtract the bias
+//   3. Multiply mantissas (with hidden 1, 11x11 = 22-bit)
+//   4. Normalize (if result is greater than 2, shift right by 1 and increment exponent)
+//   5. Reduce to a 10-bit mantissa with round-to-nearest-even
+//   6. Check special cases (NaN, Inf, zero, FTZ)
 //
-// Subnormal girisler FTZ ile sifir olarak islenir
+// Subnormal inputs are handled as zero with FTZ
 //==============================================================================
 
 module bf19_multiplier
     import bf19_pkg::*;
 (
-    // Girdiler
-    input  bf19_t a,            // 19-bit carpan
-    input  bf19_t b,            // 19-bit carpilan
+    // Inputs
+    input  bf19_t a,            // 19-bit multiplier
+    input  bf19_t b,            // 19-bit multiplicand
 
-    // Cikti
-    output bf19_t result        // 19-bit carpim sonucu
+    // Output
+    output bf19_t result        // 19-bit product result
 
-    // Opsiyonel debug/flag cikislari (istersen ekle):
-    // output logic overflow_flag,    // Sonuc Inf'e tasti mi
-    // output logic underflow_flag,   // Sonuc subnormal'a dustu mu (FTZ ile 0)
-    // output logic invalid_flag      // Inf*0, NaN durumu
+    // Optional debug/flag outputs (add if needed):
+    // output logic overflow_flag,    // Did the result overflow to Inf?
+    // output logic underflow_flag,   // Did the result become subnormal (0 with FTZ)?
+    // output logic invalid_flag      // Inf*0 or NaN condition
 );
 
     logic   [BF19_MANT_WIDTH:0]         extendet_mantissa_a,extendet_mantissa_b;

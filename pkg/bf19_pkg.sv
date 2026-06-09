@@ -1,17 +1,17 @@
 //==============================================================================
 // bf19_pkg.sv
 //------------------------------------------------------------------------------
-// bf19 (TF32) formatinda e^x hesabi icin paylasilan tanimlar
+// Shared definitions for e^x computation in bf19 (TF32-like) format
 //
-// Format: 1-bit sign, 8-bit exponent, 10-bit mantissa (toplam 19 bit)
+// Format: 1-bit sign, 8-bit exponent, 10-bit mantissa (19 bits total)
 // Bias: 127
-// Donanim tasariminda subnormal sayilar FTZ (flush-to-zero) ile islenir
+// In the hardware design, subnormal numbers are handled with FTZ (flush-to-zero)
 //==============================================================================
 
 package bf19_pkg;
 
     //--------------------------------------------------------------------------
-    // Format parametreleri
+    // Format parameters
     //--------------------------------------------------------------------------
     localparam int BF19_WIDTH      = 19;
     localparam int BF19_SIGN_WIDTH = 1;
@@ -19,12 +19,12 @@ package bf19_pkg;
     localparam int BF19_MANT_WIDTH = 10;
     localparam int BF19_BIAS       = 127;
 
-    // Mantissa gizli 1 bit dahil
-    localparam int BF19_MANT_FULL_WIDTH = BF19_MANT_WIDTH + 1;  // 11 bit
+    // Mantissa including the hidden 1 bit
+    localparam int BF19_MANT_FULL_WIDTH = BF19_MANT_WIDTH + 1;  // 11 bits
 
     //--------------------------------------------------------------------------
-    // bf19 struct tanimi
-    // Toplam 19 bit, packed sayesinde tek bir wire gibi davranir
+    // bf19 struct definition
+    // 19 bits total; packed representation lets it behave like a single wire
     //--------------------------------------------------------------------------
     typedef struct packed {
         logic                       sign;
@@ -33,11 +33,11 @@ package bf19_pkg;
     } bf19_t;
 
     //--------------------------------------------------------------------------
-    // Ozel durum enum'u
-    // Hesap pipeline'inda hangi ozel kosul algilandi
+    // Special-case enum
+    // Indicates which special condition was detected in the compute pipeline
     //--------------------------------------------------------------------------
     typedef enum logic [2:0] {
-        SC_NORMAL    = 3'b000,  // Normal hesap, ozel durum yok
+        SC_NORMAL    = 3'b000,  // Normal computation, no special case
         SC_IS_ZERO   = 3'b001,  // x = 0  -> e^x = 1
         SC_POS_INF   = 3'b010,  // x = +Inf -> e^x = +Inf
         SC_NEG_INF   = 3'b011,  // x = -Inf -> e^x = 0
@@ -47,10 +47,10 @@ package bf19_pkg;
     } special_case_t;
 
     //--------------------------------------------------------------------------
-    // Onemli sabit degerler (bf19 olarak)
+    // Important constant values (as bf19)
     //--------------------------------------------------------------------------
 
-    // bf19'da ozel sayilarin gosterimleri
+    // Encodings of special numbers in bf19
     localparam bf19_t BF19_POS_ZERO = '{sign: 1'b0, exponent: 8'd0,   mantissa: 10'd0};
     localparam bf19_t BF19_NEG_ZERO = '{sign: 1'b1, exponent: 8'd0,   mantissa: 10'd0};
     localparam bf19_t BF19_POS_INF  = '{sign: 1'b0, exponent: 8'd255, mantissa: 10'd0};
@@ -59,21 +59,21 @@ package bf19_pkg;
     localparam bf19_t BF19_ONE      = '{sign: 1'b0, exponent: 8'd127, mantissa: 10'd0};
 
     //--------------------------------------------------------------------------
-    // e^x icin sinir degerleri (bf19 olarak)
+    // Boundary values for e^x (as bf19)
     //--------------------------------------------------------------------------
-    // e^x > 2^128 olursa overflow -> x > ~88.72
-    // e^x < 2^(-126) olursa underflow -> x < ~-87.33
-    // Bu degerleri bf19 olarak hex temsille olarak saklarsin
+    // e^x > 2^128 causes overflow -> x > ~88.72
+    // e^x < 2^(-126) causes underflow -> x < ~-87.33
+    // These values are stored as bf19 hex encodings
     //
-    // x = 88.72  ~  0 10000101 0110001011  (kod yazinca dogrula)
+    // x = 88.72  ~  0 10000101 0110001011  (verify after implementation)
     // x = -87.33 ~  1 10000101 0101110101
     //
-    // Bunlari uygulamada manual hesaplayip yerlestireceksin
+    // These are manually calculated and placed in the implementation
 
     //--------------------------------------------------------------------------
-    // Polinom katsayilari (FP32 olarak gomulu, minimax derece-4)
-    // Iki secenek: ya FP32 olarak tut ya da bf19'a yuvarla
-    // Tasarim kolay olsun diye katsayilari bf19 olarak saklayacagiz
+    // Polynomial coefficients (embedded as FP32 values, degree-4 minimax)
+    // Two options: keep them as FP32 or round them to bf19
+    // For design simplicity, coefficients are stored as bf19
     //--------------------------------------------------------------------------
     //
     // c0 = +1.0000037045  -> bf19: 0 01111111 0000000000  (~ 1.0)
@@ -82,11 +82,11 @@ package bf19_pkg;
     // c3 = +0.0516903582  -> bf19: 0 01111010 1010011101
     // c4 = +0.0136976645  -> bf19: 0 01111000 1100000011
     //
-    // Bu degerleri kod yazinca python referans ile dogrulayacaksin
+    // Verify these values against the Python reference after implementation
 
     //--------------------------------------------------------------------------
-    // log2(e) sabiti = 1.4426950408...
-    // bf19 olarak: 0 01111111 0111000101
+    // log2(e) constant = 1.4426950408...
+    // As bf19: 0 01111111 0111000101
     //--------------------------------------------------------------------------
 
 endpackage : bf19_pkg

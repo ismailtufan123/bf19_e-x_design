@@ -1,15 +1,15 @@
 //==============================================================================
 // tb_bf19_adder.sv
 //------------------------------------------------------------------------------
-// bf19_adder modulu icin kapsamli testbench
-// 30 test vektoru:
-//   - Temel toplama/cikarma
-//   - Garip/rastgele toplamalar
-//   - Yuvarlama kose durumlari (guard/round/sticky)
-//   - Cancellation ve normalizasyon
+// Comprehensive testbench for the bf19_adder module
+// 30 test vectors:
+//   - Basic addition/subtraction
+//   - Irregular/random additions
+//   - Rounding corner cases (guard/round/sticky)
+//   - Cancellation and normalization
 //   - Corner cases: NaN, Inf, zero, overflow, precision loss
 //
-// Tum beklenen degerler Python referans modeli ile uretildi.
+// All expected values were generated with the Python reference model.
 //==============================================================================
 
 `timescale 1ns/1ps

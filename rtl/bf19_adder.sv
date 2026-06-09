@@ -1,12 +1,12 @@
 //==============================================================================
-// bf19_adder.sv  (round-to-nearest-even, temizlenmis)
+// bf19_adder.sv  (round-to-nearest-even, cleaned up)
 //------------------------------------------------------------------------------
-// bf19 formatinda combinational toplama: result = a + b
+// Combinational addition in bf19 format: result = a + b
 // Subnormal -> FTZ,  Inf + (-Inf) = NaN
 //
-// Iki yol:
-//   - Ayni isaret  : mantissalari topla, carry varsa normalize, round
-//   - Farkli isaret: genis-precision cikarma, leading-zero normalize, round
+// Two paths:
+//   - Same sign     : add mantissas; if carry exists, normalize and round
+//   - Different sign: wide-precision subtraction, leading-zero normalize, round
 //==============================================================================
 
 module bf19_adder

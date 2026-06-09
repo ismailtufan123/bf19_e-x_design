@@ -7,6 +7,7 @@ Examples:
   python bf19_rtl_compare.py --hex 0x00000 0x1fc00 0x5fc00
   python bf19_rtl_compare.py --random 100 --min -10 --max 10 --seed 1
   python bf19_rtl_compare.py --random 1000 --max-ulp 12
+  python bf19_rtl_compare.py --random 1000 --show-ulp-gt 5
 """
 
 from __future__ import annotations
@@ -362,7 +363,7 @@ def run_rtl(cases: list[Case], args: argparse.Namespace, root: Path) -> dict[int
     return results
 
 
-def print_report(cases: list[Case], max_ulp: int | None) -> int:
+def print_report(cases: list[Case], max_ulp: int | None, show_ulp_gt: int | None) -> int:
     print(
         "idx  input_label         x_bf19   x_value        rtl      rtl_value      "
         "ref      ref_value      ulp  status"
@@ -373,6 +374,8 @@ def print_report(cases: list[Case], max_ulp: int | None) -> int:
     total = 0
     measured = 0
     failures = 0
+
+    shown = 0
 
     for case in cases:
         if case.rtl_bits is None or case.ulp is None:
@@ -386,6 +389,10 @@ def print_report(cases: list[Case], max_ulp: int | None) -> int:
                 status = "FAIL"
                 failures += 1
 
+        if show_ulp_gt is not None and (case.ulp is None or case.ulp <= show_ulp_gt):
+            continue
+
+        shown += 1
         label = case.label[:17]
         rtl_text = "-----" if case.rtl_bits is None else format_bits(case.rtl_bits)
         rtl_value = "-" if case.rtl_bits is None else format_value(case.rtl_bits)
@@ -401,7 +408,10 @@ def print_report(cases: list[Case], max_ulp: int | None) -> int:
 
     mean = total / measured if measured else 0.0
     print("-" * 110)
-    print(f"cases={len(cases)} measured={measured} max_ulp={worst} mean_ulp={mean:.3f} failures={failures}")
+    print(
+        f"cases={len(cases)} measured={measured} shown={shown} "
+        f"max_ulp={worst} mean_ulp={mean:.3f} failures={failures}"
+    )
     return failures
 
 
@@ -415,6 +425,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--max", dest="random_max", type=float, default=10.0, help="Random input maximum")
     parser.add_argument("--seed", type=int, default=None, help="Random seed")
     parser.add_argument("--max-ulp", type=int, default=None, help="Return nonzero if any case exceeds this ULP")
+    parser.add_argument("--show-ulp-gt", type=int, default=None, help="Only print rows with ULP greater than this")
     parser.add_argument("--work-dir", default="work/py_compare", help="Directory for generated xsim files")
     parser.add_argument("--skip-rtl", action="store_true", help="Only print Python reference inputs/results")
     parser.add_argument("--xvlog", default=None, help="Path to xvlog or xvlog.bat")
@@ -435,7 +446,7 @@ def main(argv: list[str]) -> int:
             case.rtl_bits = rtl_results[case.index]
             case.ulp = bf19_ulp_diff(case.rtl_bits, case.ref_bits)
 
-    return 1 if print_report(cases, args.max_ulp) else 0
+    return 1 if print_report(cases, args.max_ulp, args.show_ulp_gt) else 0
 
 
 if __name__ == "__main__":

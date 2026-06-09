@@ -1,13 +1,13 @@
 //==============================================================================
 // range_split.sv 
 //------------------------------------------------------------------------------
-// y'yi tam sayi (n) ve kesir (f) parcalara ayirir:  y = n + f, f in [0,1)
+// Splits y into integer (n) and fractional (f) parts: y = n + f, f in [0,1)
 //
-// Yapi:
-//   - Genel kombinasyonel mantik assign + ternary ile
-//   - Leading zero count (LZC) icin always_comb + for dongusu (okunabilir)
+// Structure:
+//   - General combinational logic through assign + ternary expressions
+//   - always_comb + for loop for leading zero count (LZC), kept readable
 //
-// FTZ: subnormal/sifir girdi -> n=0, f=0
+// FTZ: subnormal/zero input -> n=0, f=0
 //==============================================================================
 
 module range_split
@@ -21,18 +21,18 @@ module range_split
     //--------------------------------------------------------------------------
     // Unpack
     //--------------------------------------------------------------------------
-    logic [BF19_MANT_WIDTH:0]  extended_mantissa_y;   // gizli 1 + mantissa = 11 bit
+    logic [BF19_MANT_WIDTH:0]  extended_mantissa_y;   // hidden 1 + mantissa = 11 bits
     logic                      is_zero,is_real_zero,is_tiny;
     logic signed [9:0]         actual_exp;
 
     assign extended_mantissa_y  = {1'b1, y.mantissa};
-    assign is_real_zero         = (y.exponent == 8'd0);                    // subnormal/sifir
-    assign is_tiny              = !is_real_zero && (actual_exp <= -10'sd12); // |y| cok kucuk, y~0
-    assign is_zero              = is_real_zero || is_tiny;// subnormal dahil
+    assign is_real_zero         = (y.exponent == 8'd0);                    // subnormal/zero
+    assign is_tiny              = !is_real_zero && (actual_exp <= -10'sd12); // |y| is very small, y~0
+    assign is_zero              = is_real_zero || is_tiny;// including subnormal
     assign actual_exp           = $signed({2'b0, y.exponent}) - 10'sd127;
 
     //--------------------------------------------------------------------------
-    // INTEGER buyuklugu  |n|
+    // INTEGER magnitude |n|
     //--------------------------------------------------------------------------
     logic [10:0] int_magnitude;
 
@@ -43,12 +43,12 @@ module range_split
                                 (extended_mantissa_y >> (10 - actual_exp));
 
     //--------------------------------------------------------------------------
-    // KESIR ham bitleri (20-bit, sola dayali: bit19 = 0.5 hizasi)
+    // Raw FRACTION bits (20-bit, left-aligned: bit19 is the 0.5 position)
     //--------------------------------------------------------------------------
     logic [19:0] mant_wide;
     logic [19:0] frac_raw;
 
-    assign mant_wide = {extended_mantissa_y, 9'd0};   // bit19 = gizli 1 (=1.0)
+    assign mant_wide = {extended_mantissa_y, 9'd0};   // bit19 = hidden 1 (=1.0)
 
     assign frac_raw =
         (is_zero)          ? 20'd0 :
@@ -60,21 +60,21 @@ module range_split
     assign frac_is_zero = (frac_raw == 20'd0);
 
     //--------------------------------------------------------------------------
-    // NEGATIF yol icin 1.0 - |f| = 2^20 - frac_raw
+    // 1.0 - |f| = 2^20 - frac_raw for the NEGATIVE path
     //--------------------------------------------------------------------------
     logic [19:0] frac_compl;
     assign frac_compl = (20'd1 << 20) - frac_raw;
 
     //--------------------------------------------------------------------------
     // LEADING ZERO COUNT (always_comb + for)
-    //   En soldaki 1'i bul. Tum sifir ise sonuc 20.
+    //   Find the leftmost 1. If all bits are zero, the result is 20.
     //--------------------------------------------------------------------------
-    logic [4:0] lzc;      // pozitif kesir icin
-    logic [4:0] lzc_c;    // negatif (complement) kesir icin
+    logic [4:0] lzc;      // for the positive fraction
+    logic [4:0] lzc_c;    // for the negative (complement) fraction
     integer     i;
 
     always_comb begin
-        lzc = 5'd20;                          // default: tum sifir
+        lzc = 5'd20;                          // default: all zeros
         for (i = 0; i < 20; i = i + 1) begin
             if (frac_raw[19 - i]) begin
                 lzc = i[4:0];
@@ -85,7 +85,7 @@ module range_split
 
     integer j;
     always_comb begin
-        lzc_c = 5'd20;                        // default: tum sifir
+        lzc_c = 5'd20;                        // default: all zeros
         for (j = 0; j < 20; j = j + 1) begin
             if (frac_compl[19 - j]) begin
                 lzc_c = j[4:0];
@@ -95,7 +95,7 @@ module range_split
     end
 
     //--------------------------------------------------------------------------
-    // POZITIF kesir paketleme (LZC sonucu + round-to-nearest-even)
+    // POSITIVE fraction packing (LZC result + round-to-nearest-even)
     //--------------------------------------------------------------------------
     logic [7:0]  fexp_pos;
     logic [19:0] fsh_pos;
@@ -104,8 +104,8 @@ module range_split
     logic [9:0]  fmant_pos;
 
     assign fexp_pos  = 8'd126 - {3'b0, lzc};
-    assign fsh_pos   = frac_raw << lzc;        // ilk 1 -> bit19
-    assign fmp_t     = fsh_pos[18:9];          // gizli 1 sonrasi 10 bit
+    assign fsh_pos   = frac_raw << lzc;        // first 1 -> bit19
+    assign fmp_t     = fsh_pos[18:9];          // 10 bits after the hidden 1
     assign fmp_g     = fsh_pos[8];             // guard
     assign fmp_r     = fsh_pos[7];             // round
     assign fmp_s     = |fsh_pos[6:0];          // sticky
@@ -113,7 +113,7 @@ module range_split
     assign fmant_pos = fmp_t + (fmp_ru ? 10'd1 : 10'd0);
 
     //--------------------------------------------------------------------------
-    // NEGATIF kesir paketleme (1.0 - |f|)
+    // NEGATIVE fraction packing (1.0 - |f|)
     //--------------------------------------------------------------------------
     logic [7:0]  fexp_neg;
     logic [19:0] fsh_neg;
@@ -131,7 +131,7 @@ module range_split
     assign fmant_neg = fmn_t + (fmn_ru ? 10'd1 : 10'd0);
 
     //--------------------------------------------------------------------------
-    // CIKIS: n (isaret + floor) ve f
+    // OUTPUT: n (sign + floor) and f
     //--------------------------------------------------------------------------
     assign n =
         (is_zero)      ? 8'sd0 :
